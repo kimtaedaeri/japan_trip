@@ -4,10 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>京都案内 · 교토 명소 & 맛집</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500;600;700;800&family=Noto+Serif+KR:wght@300;400;600;700&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500;600;700;800&family=Noto+Serif+KR:wght@300;400;600;700&display=swap');
-
   :root {
     --ink: #1a1614;
     --paper: #f4efe6;
@@ -249,6 +250,32 @@
   .popup-title { font-family: 'Shippori Mincho', serif; font-weight: 700; font-size: 1.05rem; }
   .popup-sub { font-size: 0.82rem; color: var(--moss); margin-top: 0.2rem; }
 
+  /* 현재 위치 버튼 */
+  .locate-btn {
+    width: 38px; height: 38px;
+    line-height: 38px;
+    text-align: center;
+    font-size: 1.1rem;
+    background: #fbf8f1;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .locate-btn:hover { background: #fff; }
+  /* 현재 위치 점 */
+  .user-dot {
+    width: 18px; height: 18px;
+    background: #2563eb;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px rgba(37,99,235,0.35), 0 2px 6px rgba(0,0,0,0.3);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(37,99,235,0.5), 0 2px 6px rgba(0,0,0,0.3); }
+    70% { box-shadow: 0 0 0 12px rgba(37,99,235,0), 0 2px 6px rgba(0,0,0,0.3); }
+    100% { box-shadow: 0 0 0 0 rgba(37,99,235,0), 0 2px 6px rgba(0,0,0,0.3); }
+  }
+
   footer {
     text-align: center;
     padding: 2.5rem 1.5rem 3rem;
@@ -328,6 +355,17 @@
     border: 1px solid var(--paper-dark);
     padding: 0.4rem 0.9rem;
     border-radius: 99px;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .day-route .stop-time {
+    font-size: 0.68rem;
+    background: var(--moss);
+    color: #fff;
+    padding: 0.1rem 0.5rem;
+    border-radius: 99px;
+    letter-spacing: 0.05em;
   }
   .day-route .arrow { color: var(--gold); font-weight: 700; }
   .day-tip {
@@ -341,9 +379,21 @@
   }
 
   @media (max-width: 600px) {
-    #map { height: 360px; }
+    #map { height: 340px; }
     header { padding: 3.5rem 1rem 3rem; }
+    header h1 { font-size: 2.2rem; }
+    .map-wrap { padding: 0 0.8rem; }
+    #map { border-width: 4px; }
+    .container { padding: 2.5rem 1rem 4rem; }
+    .grid { grid-template-columns: 1fr; gap: 1rem; }
+    .card { padding: 1.4rem; }
+    .section-label .jp { font-size: 1.5rem; }
     .day-tab { flex: 1; padding: 0.6rem 0.5rem; }
+    .day-tab .d { font-size: 0.82rem; }
+    .day-tab .area { font-size: 0.66rem; }
+    .filters { gap: 0.4rem; }
+    .filter-btn { font-size: 0.78rem; padding: 0.4rem 0.8rem; }
+    .day-route { font-size: 0.85rem; }
   }
 </style>
 </head>
@@ -471,6 +521,9 @@ const places = [
   }
 ];
 
+// 숙소 좌표 (길찾기 출발지)
+const HOTEL = { lat: 34.9899603, lng: 135.7400124 };
+
 const tourist = [
   {
     n: "A", name: "킨카쿠지 (금각사)", jp: "金閣寺", tag: "사찰 · 황금 누각",
@@ -577,11 +630,65 @@ function loadLeaflet(i = 0) {
 
 function initMap() {
 // ---- Map ----
-const map = L.map('map', { scrollWheelZoom: false }).setView([34.985, 135.768], 13);
+const isMobile = window.matchMedia('(max-width: 700px)').matches;
+const map = L.map('map', {
+  scrollWheelZoom: false,
+  tap: true,
+  touchZoom: true,
+  dragging: true
+}).setView([34.985, 135.768], 13);
 L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
   attribution: '&copy; OpenStreetMap &copy; CARTO',
   maxZoom: 19
 }).addTo(map);
+
+// ---- 현재 위치 버튼 ----
+const LocateControl = L.Control.extend({
+  options: { position: 'topleft' },
+  onAdd: function() {
+    const btn = L.DomUtil.create('a', 'locate-btn');
+    btn.innerHTML = '📍';
+    btn.href = '#';
+    btn.title = '내 위치 찾기';
+    btn.setAttribute('role', 'button');
+    L.DomEvent.on(btn, 'click', L.DomEvent.stop)
+      .on(btn, 'click', locateMe);
+    return btn;
+  }
+});
+map.addControl(new LocateControl());
+
+let userMarker = null;
+function locateMe(e) {
+  if (e) e.preventDefault();
+  if (!navigator.geolocation) {
+    alert('이 브라우저는 위치 기능을 지원하지 않아요.');
+    return;
+  }
+  const btn = document.querySelector('.locate-btn');
+  if (btn) btn.innerHTML = '⏳';
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const { latitude, longitude } = pos.coords;
+      if (userMarker) map.removeLayer(userMarker);
+      const dot = L.divIcon({
+        className: '',
+        html: '<div class="user-dot"></div>',
+        iconSize: [18, 18],
+        iconAnchor: [9, 9]
+      });
+      userMarker = L.marker([latitude, longitude], { icon: dot, zIndexOffset: 1000 }).addTo(map);
+      userMarker.bindPopup('<div class="popup-title">현재 위치</div>').openPopup();
+      map.setView([latitude, longitude], 15, { animate: true });
+      if (btn) btn.innerHTML = '📍';
+    },
+    err => {
+      if (btn) btn.innerHTML = '📍';
+      alert('위치를 가져오지 못했어요. 브라우저에서 위치 권한을 허용했는지 확인해 주세요.');
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
 
 const bounds = [];
 const TOURIST_COLOR = "#8e44ad";
@@ -630,6 +737,7 @@ function renderCard(p, gridEl, isTourist) {
     </div>
     <div class="links">
       <a href="${p.maps}" target="_blank" rel="noopener">구글 지도 ↗</a>
+      ${p.n !== '宿' ? `<a href="https://www.google.com/maps/dir/?api=1&origin=${HOTEL.lat},${HOTEL.lng}&destination=${p.lat},${p.lng}&travelmode=transit" target="_blank" rel="noopener">숙소→길찾기 🚃</a>` : ''}
       <a href="#" class="focus">지도에서 보기 ↓</a>
     </div>
   `;
@@ -703,37 +811,34 @@ function applyFilter() {
 // ---- 3-Day Course ----
 const DAYS = [
   {
-    n: 1, date: '7/4 (토)', area: '아라시야마 + 후시미',
+    n: 1, date: '7/4 (토)', area: '도착 · 체크인 후 가볍게',
     route: [
-      ['아라시야마 대나무숲', '아라시야마 대나무숲'],
-      ['텐류지', '텐류지'],
-      ['후시미 이나리', '후시미 이나리 신사'],
-      ['후시미 짓코쿠부네', '후시미 짓코쿠부네'],
-      ['Izutsu (점심)', 'Izutsu (장어덮밥)']
+      ['🛬 오후 4시 체크인', '숙소', ''],
+      ['멘야 유 (저녁)', '멘야 유 (라멘)', '저녁'],
+      ['가모강 야경 산책', '가모강', '해질녘']
     ],
-    tip: '짓코쿠부네가 월요일 휴무라 토요일에 배치했어요. 아침 일찍 아라시야마(서쪽)부터, 오후에 전철로 후시미(남쪽) 이동. 이나리는 해질녘·야간이 한적해요. Izutsu(장어)는 토요일 영업.'
+    tip: '도착하는 날이라 무리하지 않아요. 4시 체크인 후 숙소에서 한숨 돌리고, 걸어서 가까운 멘야 유에서 라멘으로 저녁. 더위가 가신 해질녘엔 가모강 강변 산책으로 첫날을 마무리하세요. 첫날은 짐 풀고 컨디션 회복이 우선이에요.'
   },
   {
-    n: 2, date: '7/5 (일)', area: '동부 히가시야마',
+    n: 2, date: '7/5 (일)', area: '동부 히가시야마 (여유)',
     route: [
-      ['키요미즈데라', '키요미즈데라 (청수사)'],
-      ['기온', '기온 (게이샤 거리)'],
-      ['야사카 신사', '야사카 신사'],
-      ['마루야마 공원', '마루야마 공원'],
-      ['긴카쿠지', '긴카쿠지 (은각사)'],
-      ['철학의 길', '철학의 길']
+      ['키요미즈데라', '키요미즈데라 (청수사)', '오전'],
+      ['기온 산책', '기온 (게이샤 거리)', '오전'],
+      ['야사카 신사', '야사카 신사', '점심 전'],
+      ['Izutsu (점심·휴식)', 'Izutsu (장어덮밥)', '점심'],
+      ['가모강 산책', '가모강', '해질녘']
     ],
-    tip: '동쪽 산기슭을 따라 남→북으로 이동. 아침 일찍 키요미즈데라부터 시작하면 인파를 피할 수 있어요. 저녁엔 가모강 산책. ⚠️ Ishisei는 일요일 휴무이니, 식사는 Izutsu(장어)나 멘야 유(라멘)로.'
+    tip: '☀️ 더위 대비: 아침 일찍(8~9시) 키요미즈데라부터 시작해 인파와 한낮 더위를 피하세요. 기온·야사카 신사까지 천천히 걸어 내려온 뒤, 점심은 강뷰 좋은 Izutsu에서 길게 쉬어가요. 한낮엔 카페나 숙소에서 휴식하고, 해질녘 가모강 산책으로 마무리. 긴카쿠지·철학의 길은 체력 남으면 추가하는 선택지로 두세요.'
   },
   {
-    n: 3, date: '7/6 (월)', area: '시내 중심부 + 킨카쿠지',
+    n: 3, date: '7/6 (월)', area: '아라시야마 + 후시미 (여유)',
     route: [
-      ['니조성', '니조성'],
-      ['킨카쿠지', '킨카쿠지 (금각사)'],
-      ['니시키 시장', '니시키 시장'],
-      ['Ishisei (점심)', 'Ishisei (스시·우동)']
+      ['아라시야마 대나무숲', '아라시야마 대나무숲', '아침'],
+      ['텐류지', '텐류지', '오전'],
+      ['Ishisei (점심·휴식)', 'Ishisei (스시·우동)', '점심'],
+      ['후시미 이나리', '후시미 이나리 신사', '해질녘']
     ],
-    tip: '오전에 니조성·킨카쿠지(북서쪽), 오후엔 니시키 시장에서 먹거리 투어. ⚠️ 월요일엔 Izutsu·멘야 유·짓코쿠부네가 휴무이니, 식사는 Ishisei(월 영업)나 니시키 시장에서 해결하세요.'
+    tip: '☀️ 더위 대비: 대나무숲은 아침 일찍 가야 시원하고 한적해요. 바로 옆 텐류지 정원까지 본 뒤, 시내로 돌아와 Ishisei에서 점심 겸 한낮 휴식(월요일 영업). 해가 누그러지는 늦은 오후에 후시미 이나리로 — 도리이 길이 해질녘에 가장 아름답고 덜 더워요. ⚠️ 월요일엔 Izutsu·멘야 유·짓코쿠부네 휴무이니 식사는 Ishisei로.'
   }
 ];
 
@@ -758,9 +863,10 @@ DAYS.forEach((day, idx) => {
   panel.className = 'day-panel' + (idx === 0 ? ' active' : '');
 
   const routeHtml = day.route.map((pair, i) => {
-    const [label, dataName] = pair;
+    const [label, dataName, time] = pair;
     const arrow = i < day.route.length - 1 ? '<span class="arrow">→</span>' : '';
-    return `<span class="stop" data-name="${dataName}">${label}</span>${arrow}`;
+    const timeBadge = time ? `<span class="stop-time">${time}</span>` : '';
+    return `<span class="stop" data-name="${dataName}">${timeBadge}${label}</span>${arrow}`;
   }).join('');
 
   panel.innerHTML = `<div class="day-route">${routeHtml}</div><div class="day-tip">💡 ${day.tip}</div>`;
