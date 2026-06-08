@@ -299,6 +299,14 @@
 <script>
 const places = [
   {
+    n: "宿", name: "숙소", jp: "宿泊先", tag: "숙소 · 베이스",
+    lat: 34.9899603, lng: 135.7400124, rating: null, count: null,
+    accent: "#2c3e50",
+    note: "15-1 Sujakukitanokuchichō, Shimogyo Ward. 교토역 서쪽, 멘야 유·Ishisei와 가까워요.",
+    hours: "", closed: "",
+    maps: "https://maps.google.com/?q=34.9899603,135.7400124"
+  },
+  {
     n: 1, name: "후시미 짓코쿠부네", jp: "十石舟", tag: "유람선 · 명소",
     lat: 34.9284192, lng: 135.7615568, rating: 4.3, count: 1344,
     accent: "#5a6b4a",
@@ -365,15 +373,17 @@ L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
 
 const bounds = [];
 places.forEach(p => {
+  const isStay = (p.n === "宿");
+  const size = isStay ? 38 : 30;
   const icon = L.divIcon({
     className: '',
-    html: `<div class="pin" style="background:${p.accent}"><span>${p.n}</span></div>`,
-    iconSize: [30, 30],
-    iconAnchor: [15, 30],
-    popupAnchor: [0, -30]
+    html: `<div class="pin" style="background:${p.accent};width:${size}px;height:${size}px"><span style="font-size:${isStay ? '1rem' : '0.85rem'}">${p.n}</span></div>`,
+    iconSize: [size, size],
+    iconAnchor: [size/2, size],
+    popupAnchor: [0, -size]
   });
   const m = L.marker([p.lat, p.lng], { icon }).addTo(map);
-  m.bindPopup(`<div class="popup-title">${p.name}</div><div class="popup-sub">${p.jp} · ★ ${p.rating}</div>`);
+  m.bindPopup(`<div class="popup-title">${p.name}</div><div class="popup-sub">${p.jp}${p.rating ? ' · ★ ' + p.rating : ''}</div>`);
   m._placeNum = p.n;
   bounds.push([p.lat, p.lng]);
   p._marker = m;
@@ -388,16 +398,16 @@ places.forEach(p => {
   card.style.setProperty('--accent', p.accent);
   card.innerHTML = `
     <div class="card-head">
-      <span class="num">${p.n}</span>
+      <span class="num" style="${p.n === '宿' ? "font-size:1.8rem;color:#2c3e50" : ''}">${p.n}</span>
       <div class="name-block">
         <h3>${p.name}</h3>
         <span class="tag">${p.tag}</span>
       </div>
-      <span class="rating">★ ${p.rating}<br><span class="count">${p.count.toLocaleString()}</span></span>
+      ${p.rating ? `<span class="rating">★ ${p.rating}<br><span class="count">${p.count.toLocaleString()}</span></span>` : ''}
     </div>
     <p class="note">${p.note}</p>
     <div class="meta">
-      <div><span class="k">영업</span><span>${p.hours}</span></div>
+      ${p.hours ? `<div><span class="k">영업</span><span>${p.hours}</span></div>` : ''}
       ${p.closed ? `<div><span class="k">휴무</span><span class="closed">${p.closed}</span></div>` : ''}
       <div><span class="k">일본명</span><span>${p.jp}</span></div>
     </div>
