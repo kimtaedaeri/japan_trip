@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>京都案内 · 교토 명소 & 맛집</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500;600;700;800&family=Noto+Serif+KR:wght@300;400;600;700&display=swap');
 
@@ -262,10 +262,88 @@
   /* reveal animation */
   .card { opacity: 0; transform: translateY(20px); }
   .card.show { opacity: 1; transform: translateY(0); transition: opacity 0.6s, transform 0.6s; }
+  .card.hide { display: none; }
+
+  /* filter bar */
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 2.5rem;
+    justify-content: center;
+  }
+  .filter-btn {
+    font-family: 'Noto Serif KR', serif;
+    font-size: 0.85rem;
+    letter-spacing: 0.08em;
+    padding: 0.5rem 1.1rem;
+    border: 1px solid var(--paper-dark);
+    background: transparent;
+    color: var(--ink);
+    border-radius: 99px;
+    cursor: pointer;
+    transition: all 0.25s;
+  }
+  .filter-btn:hover { border-color: var(--vermilion); color: var(--vermilion); }
+  .filter-btn.active {
+    background: var(--ink);
+    color: var(--paper);
+    border-color: var(--ink);
+  }
+
+  /* day course tabs */
+  .day-tabs {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 2rem;
+    flex-wrap: wrap;
+  }
+  .day-tab {
+    font-family: 'Shippori Mincho', serif;
+    font-size: 1rem;
+    padding: 0.7rem 1.4rem;
+    border: 1px solid var(--paper-dark);
+    background: #fbf8f1;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: all 0.25s;
+    text-align: center;
+  }
+  .day-tab .d { font-weight: 700; display: block; }
+  .day-tab .area { font-size: 0.72rem; color: var(--moss); font-family: 'Noto Serif KR', serif; }
+  .day-tab.active { background: var(--vermilion); color: #fff; border-color: var(--vermilion); }
+  .day-tab.active .area { color: rgba(255,255,255,0.85); }
+  .day-panel { display: none; }
+  .day-panel.active { display: block; }
+  .day-route {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+    font-size: 0.92rem;
+  }
+  .day-route .stop {
+    background: #fbf8f1;
+    border: 1px solid var(--paper-dark);
+    padding: 0.4rem 0.9rem;
+    border-radius: 99px;
+  }
+  .day-route .arrow { color: var(--gold); font-weight: 700; }
+  .day-tip {
+    font-size: 0.9rem;
+    color: #4a423c;
+    background: rgba(176,141,60,0.08);
+    border-left: 3px solid var(--gold);
+    padding: 0.9rem 1.2rem;
+    margin-bottom: 2rem;
+    border-radius: 0 3px 3px 0;
+  }
 
   @media (max-width: 600px) {
     #map { height: 360px; }
     header { padding: 3.5rem 1rem 3rem; }
+    .day-tab { flex: 1; padding: 0.6rem 0.5rem; }
   }
 </style>
 </head>
@@ -283,11 +361,33 @@
 
 <div class="container">
   <div class="section-label">
+    <span class="jp">行程</span>
+    <span class="ko">7/4–7/6 · 3-Day Course</span>
+    <span class="line"></span>
+  </div>
+  <div class="day-tabs" id="day-tabs"></div>
+  <div id="day-panels"></div>
+
+  <div class="section-label" style="margin-top:4rem">
+    <span class="jp">一覧</span>
+    <span class="ko">All Places</span>
+    <span class="line"></span>
+  </div>
+  <div class="filters" id="filters"></div>
+
+  <div class="section-label">
     <span class="jp">名所</span>
     <span class="ko">Sights &amp; Spots</span>
     <span class="line"></span>
   </div>
   <div class="grid" id="grid"></div>
+
+  <div class="section-label" style="margin-top:4.5rem">
+    <span class="jp">観光</span>
+    <span class="ko">Tourist Attractions</span>
+    <span class="line"></span>
+  </div>
+  <div class="grid" id="grid-tourist"></div>
 </div>
 
 <footer>
@@ -295,11 +395,11 @@
   좋은 여행 되세요 · Made for a Kyoto trip
 </footer>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const places = [
   {
     n: "宿", name: "숙소", jp: "宿泊先", tag: "숙소 · 베이스",
+    cat: "stay", day: 0,
     lat: 34.9899603, lng: 135.7400124, rating: null, count: null,
     accent: "#2c3e50",
     note: "15-1 Sujakukitanokuchichō, Shimogyo Ward. 교토역 서쪽, 멘야 유·Ishisei와 가까워요.",
@@ -308,6 +408,7 @@ const places = [
   },
   {
     n: 1, name: "후시미 짓코쿠부네", jp: "十石舟", tag: "유람선 · 명소",
+    cat: "nature", day: 3,
     lat: 34.9284192, lng: 135.7615568, rating: 4.3, count: 1344,
     accent: "#5a6b4a",
     note: "벚꽃·단풍철(4월/12월)이 가장 아름다워요. 예약 필수, 빨리 매진됩니다.",
@@ -316,6 +417,7 @@ const places = [
   },
   {
     n: 2, name: "후시미 이나리 신사", jp: "伏見稲荷", tag: "신사 · 명소",
+    cat: "shrine", day: 3,
     lat: 34.9676945, lng: 135.7791876, rating: 4.6, count: 88566,
     accent: "#c0392b",
     note: "천 개의 붉은 도리이로 유명. 인파를 피하려면 이른 아침이나 밤에 가는 게 좋아요.",
@@ -324,6 +426,7 @@ const places = [
   },
   {
     n: 3, name: "마루야마 공원", jp: "円山公園", tag: "공원 · 야경",
+    cat: "nature", day: 1,
     lat: 35.0035587, lng: 135.7805269, rating: 4.3, count: 6848,
     accent: "#5a6b4a",
     note: "교토에서 가장 오래된 공원이자 벚꽃 명소. 야사카 신사 옆 야경도 멋집니다.",
@@ -332,6 +435,7 @@ const places = [
   },
   {
     n: 4, name: "가모강", jp: "鴨川", tag: "강변 · 산책",
+    cat: "nature", day: 1,
     lat: 34.9804985, lng: 135.7671783, rating: 4.6, count: 820,
     accent: "#5a6b4a",
     note: "해질녘 산책이 일품. 강변에 앉아 쉬기 좋아요.",
@@ -340,6 +444,7 @@ const places = [
   },
   {
     n: 5, name: "멘야 유 (라멘)", jp: "麺屋 裕", tag: "라멘 · 교토점",
+    cat: "food", day: 3,
     lat: 34.9890159, lng: 135.7478012, rating: 4.2, count: 788,
     accent: "#c0392b",
     note: "미슐랭 빕구르망에 올랐던 라멘집. 교토역에서 도보 15~20분.",
@@ -348,6 +453,7 @@ const places = [
   },
   {
     n: 6, name: "Izutsu (장어덮밥)", jp: "井筒", tag: "장어 · 우나기",
+    cat: "food", day: 1,
     lat: 35.0044521, lng: 135.7725077, rating: 4.8, count: 88,
     accent: "#b08d3c",
     note: "강뷰가 좋은 조용한 식당. 우나기(장어)와 샤브샤브 추천.",
@@ -356,6 +462,7 @@ const places = [
   },
   {
     n: 7, name: "Ishisei (스시·우동)", jp: "石静", tag: "스시 · 우동",
+    cat: "food", day: 2,
     lat: 34.9950063, lng: 135.7582628, rating: 4.5, count: 268,
     accent: "#b08d3c",
     note: "가족 운영 노포. 영어 메뉴 있고 가성비 좋음. 장어 스시 추천. 실내 흡연 가능.",
@@ -364,6 +471,111 @@ const places = [
   }
 ];
 
+const tourist = [
+  {
+    n: "A", name: "킨카쿠지 (금각사)", jp: "金閣寺", tag: "사찰 · 황금 누각",
+    cat: "temple", day: 2,
+    lat: 35.03937, lng: 135.7292431, rating: 4.6, count: 68312,
+    note: "금박을 입힌 누각이 연못에 비치는 모습이 압권. 교토 대표 명소. 천천히 둘러보면 40분 정도.",
+    hours: "매일 09:00–17:00", closed: "",
+    maps: "https://maps.google.com/?cid=1054166244043580511"
+  },
+  {
+    n: "B", name: "키요미즈데라 (청수사)", jp: "清水寺", tag: "사찰 · 전망",
+    cat: "temple", day: 1,
+    lat: 34.9946662, lng: 135.784661, rating: 4.6, count: 69929,
+    note: "절벽 위 거대한 목조 무대로 유명. 못 하나 없이 지었어요. 인파 피하려면 이른 아침 추천.",
+    hours: "매일 06:00–18:00", closed: "",
+    maps: "https://maps.google.com/?cid=7110201822417597114"
+  },
+  {
+    n: "C", name: "아라시야마 대나무숲", jp: "竹林の小径", tag: "자연 · 산책",
+    cat: "nature", day: 3,
+    lat: 35.0168187, lng: 135.6713013, rating: 4.3, count: 22951,
+    note: "하늘을 찌르는 대나무 길. 이른 아침이 가장 한적하고 신비로워요. 주변 사찰·강과 함께 둘러보세요.",
+    hours: "24시간 개방", closed: "",
+    maps: "https://maps.google.com/?cid=18158360702586969565"
+  },
+  {
+    n: "D", name: "텐류지", jp: "天龍寺", tag: "사찰 · 정원",
+    cat: "temple", day: 3,
+    lat: 35.0158379, lng: 135.6737654, rating: 4.4, count: 16578,
+    note: "아라시야마의 명찰. 소겐 연못 정원이 하이라이트. 대나무숲과 바로 이어져요. 9시 전 도착하면 한적.",
+    hours: "매일 08:30–17:00", closed: "",
+    maps: "https://maps.google.com/?cid=14815355426822506688"
+  },
+  {
+    n: "E", name: "긴카쿠지 (은각사)", jp: "銀閣寺", tag: "사찰 · 정원",
+    cat: "temple", day: 1,
+    lat: 35.0270213, lng: 135.7982058, rating: 4.5, count: 17349,
+    note: "와비사비의 정수. 모래·이끼·물이 어우러진 정원이 고요하고 우아해요. 철학의 길과 이어집니다.",
+    hours: "매일 08:30–17:00", closed: "",
+    maps: "https://maps.google.com/?cid=2705453990082354121"
+  },
+  {
+    n: "F", name: "철학의 길", jp: "哲学の道", tag: "산책로 · 벚꽃",
+    cat: "nature", day: 1,
+    lat: 35.0214532, lng: 135.7942948, rating: null, count: null,
+    note: "수로를 따라 걷는 산책로. 봄 벚꽃철이 특히 아름다워요. 긴카쿠지 근처에서 시작합니다.",
+    hours: "상시", closed: "",
+    maps: "https://maps.google.com/?q=35.0214532,135.7942948"
+  },
+  {
+    n: "G", name: "니조성", jp: "二条城", tag: "성 · 역사",
+    cat: "sight", day: 2,
+    lat: 35.0140379, lng: 135.7484258, rating: 4.4, count: 42018,
+    note: "쇼군의 성. 밟으면 새소리가 나는 '휘파람 마루'가 유명. 니노마루 궁전이 잘 보존돼 있어요.",
+    hours: "매일 08:45–17:00", closed: "",
+    maps: "https://maps.google.com/?cid=1182942424302898991"
+  },
+  {
+    n: "H", name: "기온 (게이샤 거리)", jp: "祇園", tag: "거리 · 옛 정취",
+    cat: "sight", day: 1,
+    lat: 35.0037816, lng: 135.777245, rating: null, count: null,
+    note: "전통 찻집과 목조 건물이 늘어선 옛 거리. 저녁 무렵 분위기가 일품. 폰토초 골목도 가까워요.",
+    hours: "상시", closed: "",
+    maps: "https://maps.google.com/?cid=976234820349583540"
+  },
+  {
+    n: "I", name: "야사카 신사", jp: "八坂神社", tag: "신사 · 명소",
+    cat: "shrine", day: 1,
+    lat: 35.0036559, lng: 135.7785534, rating: 4.4, count: 32885,
+    note: "기온 입구의 무료 신사. 마루야마 공원과 바로 붙어 있어요. 주황색 서문이 인상적.",
+    hours: "24시간 개방", closed: "",
+    maps: "https://maps.google.com/?cid=14373540705952174825"
+  },
+  {
+    n: "J", name: "니시키 시장", jp: "錦市場", tag: "시장 · 먹거리",
+    cat: "food", day: 2,
+    lat: 35.0050258, lng: 135.764723, rating: 4.3, count: 52220,
+    note: "'교토의 부엌'. 해산물·절임·꼬치·디저트 등 길거리 음식 천국. 피크 시간엔 매우 붐벼요.",
+    hours: "가게마다 다름 (대략 10:00–18:00)", closed: "",
+    maps: "https://maps.google.com/?cid=13159077948513627804"
+  }
+];
+
+// ---- Leaflet 로더 (여러 CDN 순차 시도) ----
+const LEAFLET_JS = [
+  "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js",
+  "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"
+];
+
+function loadLeaflet(i = 0) {
+  if (typeof L !== 'undefined') { initMap(); return; }
+  if (i >= LEAFLET_JS.length) {
+    document.getElementById('map').innerHTML =
+      '<div style="padding:2rem;text-align:center;font-family:serif;color:#962d22">지도를 불러오지 못했어요. 인터넷 연결을 확인하거나 새로고침해 주세요.<br>(아래 목록과 구글 지도 링크는 정상 작동합니다)</div>';
+    return;
+  }
+  const s = document.createElement('script');
+  s.src = LEAFLET_JS[i];
+  s.onload = () => initMap();
+  s.onerror = () => loadLeaflet(i + 1);
+  document.head.appendChild(s);
+}
+
+function initMap() {
 // ---- Map ----
 const map = L.map('map', { scrollWheelZoom: false }).setView([34.985, 135.768], 13);
 L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
@@ -372,30 +584,35 @@ L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
 }).addTo(map);
 
 const bounds = [];
-places.forEach(p => {
+const TOURIST_COLOR = "#8e44ad";
+
+function addMarker(p, isTourist) {
   const isStay = (p.n === "宿");
   const size = isStay ? 38 : 30;
+  const color = isTourist ? TOURIST_COLOR : p.accent;
   const icon = L.divIcon({
     className: '',
-    html: `<div class="pin" style="background:${p.accent};width:${size}px;height:${size}px"><span style="font-size:${isStay ? '1rem' : '0.85rem'}">${p.n}</span></div>`,
+    html: `<div class="pin" style="background:${color};width:${size}px;height:${size}px"><span style="font-size:${isStay ? '1rem' : '0.85rem'}">${p.n}</span></div>`,
     iconSize: [size, size],
     iconAnchor: [size/2, size],
     popupAnchor: [0, -size]
   });
   const m = L.marker([p.lat, p.lng], { icon }).addTo(map);
   m.bindPopup(`<div class="popup-title">${p.name}</div><div class="popup-sub">${p.jp}${p.rating ? ' · ★ ' + p.rating : ''}</div>`);
-  m._placeNum = p.n;
   bounds.push([p.lat, p.lng]);
   p._marker = m;
-});
+  p._accent = color;
+}
+
+places.forEach(p => addMarker(p, false));
+tourist.forEach(p => addMarker(p, true));
 map.fitBounds(bounds, { padding: [50, 50] });
 
 // ---- Cards ----
-const grid = document.getElementById('grid');
-places.forEach(p => {
+function renderCard(p, gridEl, isTourist) {
   const card = document.createElement('div');
   card.className = 'card';
-  card.style.setProperty('--accent', p.accent);
+  card.style.setProperty('--accent', isTourist ? TOURIST_COLOR : p.accent);
   card.innerHTML = `
     <div class="card-head">
       <span class="num" style="${p.n === '宿' ? "font-size:1.8rem;color:#2c3e50" : ''}">${p.n}</span>
@@ -422,8 +639,15 @@ places.forEach(p => {
     p._marker.openPopup();
     document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
-  grid.appendChild(card);
-});
+  gridEl.appendChild(card);
+  card.dataset.cat = p.cat || 'sight';
+  p._card = card;
+}
+
+const grid = document.getElementById('grid');
+const gridTourist = document.getElementById('grid-tourist');
+places.forEach(p => renderCard(p, grid, false));
+tourist.forEach(p => renderCard(p, gridTourist, true));
 
 // ---- Reveal on scroll ----
 const io = new IntersectionObserver((entries) => {
@@ -435,6 +659,131 @@ const io = new IntersectionObserver((entries) => {
   });
 }, { threshold: 0.15 });
 document.querySelectorAll('.card').forEach(c => io.observe(c));
+
+// ---- Category filter ----
+const ALL = [...places, ...tourist];
+const CATS = [
+  { key: 'all',    label: '전체' },
+  { key: 'temple', label: '사찰' },
+  { key: 'shrine', label: '신사' },
+  { key: 'nature', label: '자연·공원' },
+  { key: 'food',   label: '식당' },
+  { key: 'sight',  label: '명소' },
+  { key: 'stay',   label: '숙소' }
+];
+const filtersEl = document.getElementById('filters');
+let activeCat = 'all';
+
+CATS.forEach(c => {
+  // 해당 카테고리에 항목이 있을 때만 버튼 표시
+  if (c.key !== 'all' && !ALL.some(p => (p.cat || 'sight') === c.key)) return;
+  const b = document.createElement('button');
+  b.className = 'filter-btn' + (c.key === 'all' ? ' active' : '');
+  b.textContent = c.label;
+  b.addEventListener('click', () => {
+    activeCat = c.key;
+    document.querySelectorAll('.filter-btn').forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    applyFilter();
+  });
+  filtersEl.appendChild(b);
+});
+
+function applyFilter() {
+  ALL.forEach(p => {
+    const match = (activeCat === 'all') || ((p.cat || 'sight') === activeCat);
+    if (p._card) p._card.classList.toggle('hide', !match);
+    if (p._marker) {
+      if (match) { p._marker.addTo(map); }
+      else { map.removeLayer(p._marker); }
+    }
+  });
+}
+
+// ---- 3-Day Course ----
+const DAYS = [
+  {
+    n: 1, date: '7/4 (토)', area: '아라시야마 + 후시미',
+    route: [
+      ['아라시야마 대나무숲', '아라시야마 대나무숲'],
+      ['텐류지', '텐류지'],
+      ['후시미 이나리', '후시미 이나리 신사'],
+      ['후시미 짓코쿠부네', '후시미 짓코쿠부네'],
+      ['Izutsu (점심)', 'Izutsu (장어덮밥)']
+    ],
+    tip: '짓코쿠부네가 월요일 휴무라 토요일에 배치했어요. 아침 일찍 아라시야마(서쪽)부터, 오후에 전철로 후시미(남쪽) 이동. 이나리는 해질녘·야간이 한적해요. Izutsu(장어)는 토요일 영업.'
+  },
+  {
+    n: 2, date: '7/5 (일)', area: '동부 히가시야마',
+    route: [
+      ['키요미즈데라', '키요미즈데라 (청수사)'],
+      ['기온', '기온 (게이샤 거리)'],
+      ['야사카 신사', '야사카 신사'],
+      ['마루야마 공원', '마루야마 공원'],
+      ['긴카쿠지', '긴카쿠지 (은각사)'],
+      ['철학의 길', '철학의 길']
+    ],
+    tip: '동쪽 산기슭을 따라 남→북으로 이동. 아침 일찍 키요미즈데라부터 시작하면 인파를 피할 수 있어요. 저녁엔 가모강 산책. ⚠️ Ishisei는 일요일 휴무이니, 식사는 Izutsu(장어)나 멘야 유(라멘)로.'
+  },
+  {
+    n: 3, date: '7/6 (월)', area: '시내 중심부 + 킨카쿠지',
+    route: [
+      ['니조성', '니조성'],
+      ['킨카쿠지', '킨카쿠지 (금각사)'],
+      ['니시키 시장', '니시키 시장'],
+      ['Ishisei (점심)', 'Ishisei (스시·우동)']
+    ],
+    tip: '오전에 니조성·킨카쿠지(북서쪽), 오후엔 니시키 시장에서 먹거리 투어. ⚠️ 월요일엔 Izutsu·멘야 유·짓코쿠부네가 휴무이니, 식사는 Ishisei(월 영업)나 니시키 시장에서 해결하세요.'
+  }
+];
+
+const dayTabs = document.getElementById('day-tabs');
+const dayPanels = document.getElementById('day-panels');
+const byName = {};
+ALL.forEach(p => { byName[p.name] = p; });
+
+DAYS.forEach((day, idx) => {
+  const tab = document.createElement('div');
+  tab.className = 'day-tab' + (idx === 0 ? ' active' : '');
+  tab.innerHTML = `<span class="d">Day ${day.n} · ${day.date}</span><span class="area">${day.area}</span>`;
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.day-tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.day-panel').forEach(x => x.classList.remove('active'));
+    tab.classList.add('active');
+    panel.classList.add('active');
+  });
+  dayTabs.appendChild(tab);
+
+  const panel = document.createElement('div');
+  panel.className = 'day-panel' + (idx === 0 ? ' active' : '');
+
+  const routeHtml = day.route.map((pair, i) => {
+    const [label, dataName] = pair;
+    const arrow = i < day.route.length - 1 ? '<span class="arrow">→</span>' : '';
+    return `<span class="stop" data-name="${dataName}">${label}</span>${arrow}`;
+  }).join('');
+
+  panel.innerHTML = `<div class="day-route">${routeHtml}</div><div class="day-tip">💡 ${day.tip}</div>`;
+
+  // 코스의 stop 클릭 시 지도 이동
+  panel.querySelectorAll('.stop').forEach(s => {
+    s.style.cursor = 'pointer';
+    s.addEventListener('click', () => {
+      const p = byName[s.dataset.name];
+      if (p && p._marker) {
+        map.setView([p.lat, p.lng], 15, { animate: true });
+        p._marker.openPopup();
+        document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    });
+  });
+
+  dayPanels.appendChild(panel);
+});
+
+} // ---- initMap 끝 ----
+
+loadLeaflet();
 </script>
 </body>
 </html>
