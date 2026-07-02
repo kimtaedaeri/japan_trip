@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>京都案内 · 교토 명소 & 맛집</title>
+<title>京都案内 · 교토 3일 일정</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;500;600;700;800&family=Noto+Serif+KR:wght@300;400;600;700&display=swap">
@@ -190,6 +190,10 @@
     border-radius: 99px;
     margin-top: 0.6rem;
   }
+  .card .tag.day-badge {
+    color: var(--moss);
+    margin-left: 0.4rem;
+  }
   .card .rating {
     font-size: 0.95rem;
     color: var(--gold);
@@ -215,7 +219,7 @@
   .card .meta div { display: flex; gap: 0.6rem; margin-bottom: 0.35rem; align-items: baseline; }
   .card .meta .k { color: var(--moss); flex-shrink: 0; min-width: 3.5em; font-weight: 600; }
   .card .meta .closed { color: var(--vermilion-deep); font-weight: 600; }
-  .card .links { margin-top: 1rem; display: flex; gap: 0.8rem; }
+  .card .links { margin-top: 1rem; display: flex; gap: 0.8rem; flex-wrap: wrap; }
   .card .links a {
     font-size: 0.8rem;
     letter-spacing: 0.1em;
@@ -347,6 +351,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.5rem;
+    row-gap: 0.9rem;
     margin-bottom: 1.5rem;
     font-size: 0.92rem;
   }
@@ -359,6 +364,8 @@
     align-items: center;
     gap: 0.4rem;
   }
+  .day-route .stop.mappable { cursor: pointer; }
+  .day-route .stop.mappable:hover { border-color: var(--vermilion); }
   .day-route .stop-time {
     font-size: 0.68rem;
     background: var(--moss);
@@ -367,15 +374,38 @@
     border-radius: 99px;
     letter-spacing: 0.05em;
   }
-  .day-route .arrow { color: var(--gold); font-weight: 700; }
+  .day-route .arrow {
+    color: var(--gold);
+    font-weight: 700;
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.1;
+  }
+  .day-route .arrow em {
+    font-style: normal;
+    font-size: 0.62rem;
+    color: #998d77;
+    font-weight: 400;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
   .day-tip {
     font-size: 0.9rem;
     color: #4a423c;
     background: rgba(176,141,60,0.08);
     border-left: 3px solid var(--gold);
     padding: 0.9rem 1.2rem;
-    margin-bottom: 2rem;
+    margin-bottom: 1rem;
     border-radius: 0 3px 3px 0;
+  }
+  .day-tip.note {
+    background: rgba(90,107,74,0.08);
+    border-left-color: var(--moss);
+  }
+  .day-tip.warn {
+    background: rgba(192,57,43,0.07);
+    border-left-color: var(--vermilion);
   }
 
   @media (max-width: 600px) {
@@ -401,8 +431,8 @@
 
 <header>
   <span class="header-mark">京 都 案 内</span>
-  <h1>교토 명소 &amp; <span class="accent">맛집</span></h1>
-  <p class="sub">K Y O T O · F O O D &amp; S I G H T S</p>
+  <h1>교토 <span class="accent">3일</span> 일정</h1>
+  <p class="sub">7 / 4 — 7 / 6 · K Y O T O</p>
 </header>
 
 <div class="map-wrap">
@@ -412,32 +442,19 @@
 <div class="container">
   <div class="section-label">
     <span class="jp">行程</span>
-    <span class="ko">7/4–7/6 · 3-Day Course</span>
+    <span class="ko">7/4–7/6 · Timeline</span>
     <span class="line"></span>
   </div>
   <div class="day-tabs" id="day-tabs"></div>
   <div id="day-panels"></div>
 
   <div class="section-label" style="margin-top:4rem">
-    <span class="jp">一覧</span>
-    <span class="ko">All Places</span>
+    <span class="jp">場所</span>
+    <span class="ko">Itinerary Places</span>
     <span class="line"></span>
   </div>
   <div class="filters" id="filters"></div>
-
-  <div class="section-label">
-    <span class="jp">名所</span>
-    <span class="ko">Sights &amp; Spots</span>
-    <span class="line"></span>
-  </div>
   <div class="grid" id="grid"></div>
-
-  <div class="section-label" style="margin-top:4.5rem">
-    <span class="jp">観光</span>
-    <span class="ko">Tourist Attractions</span>
-    <span class="line"></span>
-  </div>
-  <div class="grid" id="grid-tourist"></div>
 </div>
 
 <footer>
@@ -446,76 +463,164 @@
 </footer>
 
 <script>
+// 카테고리별 색
+const C = {
+  stay:   "#2c3e50",
+  temple: "#8e44ad",
+  shrine: "#c0392b",
+  nature: "#5a6b4a",
+  food:   "#b08d3c",
+  sight:  "#2980b9",
+  exp:    "#d35400"
+};
+
 const places = [
   {
-    n: "宿", name: "숙소", jp: "宿泊先", tag: "숙소 · 베이스",
-    cat: "stay", day: 0,
+    n: "宿", name: "숙소 (햄블던)", jp: "宿泊先", tag: "숙소 · 베이스",
+    cat: "stay", day: 1,
     lat: 34.9899603, lng: 135.7400124, rating: null, count: null,
-    accent: "#2c3e50",
-    note: "15-1 Sujakukitanokuchichō, Shimogyo Ward. 교토역 서쪽, 멘야 유·Ishisei와 가까워요.",
+    note: "교토역에서 ⓐ 산인본선 1정거장 → 우메코지쿄토니시역 → 도보 5분, 또는 ⓑ 까마귀중앙출구 버스승차장 205/208번 → 나나조센본 하차 → 도보 2분.",
     hours: "", closed: "",
     maps: "https://maps.google.com/?q=34.9899603,135.7400124"
   },
   {
-    n: 1, name: "후시미 짓코쿠부네", jp: "十石舟", tag: "유람선 · 명소",
-    cat: "nature", day: 3,
-    lat: 34.9284192, lng: 135.7615568, rating: 4.3, count: 1344,
-    accent: "#5a6b4a",
-    note: "벚꽃·단풍철(4월/12월)이 가장 아름다워요. 예약 필수, 빨리 매진됩니다.",
-    hours: "화~일 10:00–16:00", closed: "월요일 휴무",
-    maps: "https://maps.google.com/?cid=15681363716833939988"
+    n: 1, name: "멘야 유 (라멘)", jp: "麺屋 裕", tag: "라멘 · D1 저녁",
+    cat: "food", day: 1,
+    lat: 34.9890159, lng: 135.7478012, rating: 4.2, count: 788,
+    note: "미슐랭 빕구르망에 올랐던 라멘집. 7/4(토) 정상영업. 도착일 첫 끼.",
+    hours: "화·수·금·토·일 11:00–19:00", closed: "월·목 휴무 — 7/6(월)은 못 감",
+    maps: "https://maps.google.com/?cid=12134264892283109427"
   },
   {
-    n: 2, name: "후시미 이나리 신사", jp: "伏見稲荷", tag: "신사 · 명소",
-    cat: "shrine", day: 3,
-    lat: 34.9676945, lng: 135.7791876, rating: 4.6, count: 88566,
-    accent: "#c0392b",
-    note: "천 개의 붉은 도리이로 유명. 인파를 피하려면 이른 아침이나 밤에 가는 게 좋아요.",
-    hours: "24시간 개방", closed: "",
-    maps: "https://maps.google.com/?cid=8870624639634301673"
-  },
-  {
-    n: 3, name: "마루야마 공원", jp: "円山公園", tag: "공원 · 야경",
-    cat: "nature", day: 1,
-    lat: 35.0035587, lng: 135.7805269, rating: 4.3, count: 6848,
-    accent: "#5a6b4a",
-    note: "교토에서 가장 오래된 공원이자 벚꽃 명소. 야사카 신사 옆 야경도 멋집니다.",
-    hours: "24시간 개방", closed: "",
-    maps: "https://maps.google.com/?cid=16944245535046749515"
-  },
-  {
-    n: 4, name: "가모강", jp: "鴨川", tag: "강변 · 산책",
+    n: 2, name: "가모강", jp: "鴨川", tag: "강변 · 매일 산책",
     cat: "nature", day: 1,
     lat: 34.9804985, lng: 135.7671783, rating: 4.6, count: 820,
-    accent: "#5a6b4a",
-    note: "해질녘 산책이 일품. 강변에 앉아 쉬기 좋아요.",
+    note: "3일 내내 등장하는 강. D1 야경 산책 → D2 기모노 입고 밤 산책 → D3 앉아서 힐링.",
     hours: "상시", closed: "",
     maps: "https://maps.google.com/?cid=6306843694331071491"
   },
   {
-    n: 5, name: "멘야 유 (라멘)", jp: "麺屋 裕", tag: "라멘 · 교토점",
-    cat: "food", day: 3,
-    lat: 34.9890159, lng: 135.7478012, rating: 4.2, count: 788,
-    accent: "#c0392b",
-    note: "미슐랭 빕구르망에 올랐던 라멘집. 교토역에서 도보 15~20분.",
-    hours: "화·수·금·토·일 11:00–19:00", closed: "월·목 휴무",
-    maps: "https://maps.google.com/?cid=12134264892283109427"
+    n: 3, name: "시조 오하시 (포토스팟)", jp: "四条大橋", tag: "다리 · 포토스팟",
+    cat: "sight", day: 1,
+    lat: 35.0037, lng: 135.7714, rating: null, count: null,
+    note: "가모강 포토스팟. 이 다리를 건너면 기온 거리 입구. 강 바로 위에 앉는 스타벅스 교토산조오하시점도 북쪽으로 도보 10분.",
+    hours: "상시", closed: "",
+    addr: "스벅: 近江屋ビル 1F, 113 Nakajimacho, Nakagyo Ward",
+    maps: "https://maps.google.com/?q=35.0037,135.7714"
   },
   {
-    n: 6, name: "Izutsu (장어덮밥)", jp: "井筒", tag: "장어 · 우나기",
-    cat: "food", day: 1,
+    n: 4, name: "기요미즈데라 (청수사)", jp: "清水寺", tag: "사찰 · D2 아침",
+    cat: "temple", day: 2,
+    lat: 34.9946662, lng: 135.784661, rating: 4.6, count: 69929,
+    note: "절벽 위 목조 무대. 06:00 개장이라 07:10 도착이면 인파 전 한적하게 40분 관람 가능.",
+    hours: "매일 06:00–18:00", closed: "",
+    maps: "https://maps.google.com/?cid=7110201822417597114"
+  },
+  {
+    n: 5, name: "미모사 기모노 (청수사점)", jp: "着物レンタルmimosa", tag: "기모노 대여 · D2",
+    cat: "exp", day: 2,
+    lat: 34.9982, lng: 135.7802, rating: null, count: null,
+    note: "고르기+착장+헤어 약 30분. 헤어도 부탁하기. 추천 요청은 \"오스스메 쿠다사이\". 익일/호텔 반납 시 +1,000엔 → 7/6 14:30 반납 일정.",
+    hours: "", closed: "",
+    addr: "〒605-0826 京都市東山区桝屋町362-2 mimosa 本店",
+    maps: "https://maps.google.com/?q=%E7%9D%80%E7%89%A9%E3%83%AC%E3%83%B3%E3%82%BF%E3%83%ABmimosa+%E4%BA%AC%E9%83%BD+%E6%A1%9D%E5%B1%8B%E7%94%BA",
+    ratingNote: ""
+  },
+  {
+    n: 6, name: "산넨자카 상점가", jp: "産寧坂", tag: "골목 · 경유",
+    cat: "sight", day: 2,
+    lat: 34.9967, lng: 135.7810, rating: null, count: null,
+    note: "청수사에서 계단·골목을 내려와 기온 방향으로 이어지는 옛 상점가. 기모노 입고 걷기 좋은 길.",
+    hours: "상시 (가게는 오전~)", closed: "",
+    maps: "https://maps.google.com/?q=Sannenzaka+Kyoto"
+  },
+  {
+    n: 7, name: "기온 거리", jp: "祇園", tag: "거리 · D2",
+    cat: "sight", day: 2,
+    lat: 35.0037816, lng: 135.777245, rating: null, count: null,
+    note: "전통 찻집·목조 건물 거리. 60분 구경 + 12:00 나무젓가락 만들기 체험(30분).",
+    hours: "상시", closed: "",
+    maps: "https://maps.google.com/?cid=976234820349583540"
+  },
+  {
+    n: 8, name: "잇폰바시 (행자교)", jp: "一本橋", tag: "다리 · 포토스팟",
+    cat: "sight", day: 2,
+    lat: 35.0073, lng: 135.7756, rating: null, count: null,
+    note: "시라카와 위 폭 60cm 돌다리. 교자바시라고도 불러요. 기모노 사진 스팟.",
+    hours: "상시", closed: "",
+    addr: "〒605-0062 Higashiyama Ward, Inaricho Kitagumi",
+    maps: "https://maps.google.com/?q=35.0073,135.7756"
+  },
+  {
+    n: 9, name: "야사카 신사", jp: "八坂神社", tag: "신사 · D2",
+    cat: "shrine", day: 2,
+    lat: 35.0036559, lng: 135.7785534, rating: 4.4, count: 32885,
+    note: "기온 입구의 무료 신사. 주황색 서문이 인상적. 30분 구경.",
+    hours: "24시간 개방", closed: "",
+    maps: "https://maps.google.com/?cid=14373540705952174825"
+  },
+  {
+    n: 10, name: "다카세강", jp: "高瀬川", tag: "운하 · 포토스팟",
+    cat: "nature", day: 2,
+    lat: 35.0037, lng: 135.7690, rating: null, count: null,
+    note: "기온시조역 근처, 기야마치 거리를 따라 흐르는 좁은 운하. 30분 구경 및 사진.",
+    hours: "상시", closed: "",
+    maps: "https://maps.google.com/?q=35.0037,135.7690"
+  },
+  {
+    n: 11, name: "Izutsu (장어덮밥)", jp: "井筒", tag: "장어 · D2 점심",
+    cat: "food", day: 2,
     lat: 35.0044521, lng: 135.7725077, rating: 4.8, count: 88,
-    accent: "#b08d3c",
-    note: "강뷰가 좋은 조용한 식당. 우나기(장어)와 샤브샤브 추천.",
-    hours: "화~일 11:30–15:00, 17:00–21:00", closed: "월요일 휴무",
+    note: "강뷰 좋은 조용한 식당. 우나기(장어) 추천. 7/5(일) 정상영업.",
+    hours: "화~일 11:30–15:00, 17:00–21:00", closed: "월요일 휴무 — 7/6(월)은 못 감",
     maps: "https://maps.google.com/?cid=7335201081130922052"
   },
   {
-    n: 7, name: "Ishisei (스시·우동)", jp: "石静", tag: "스시 · 우동",
-    cat: "food", day: 2,
+    n: 12, name: "규쿄도 문구점", jp: "鳩居堂", tag: "문구 · D2 저녁",
+    cat: "exp", day: 2,
+    lat: 35.0086, lng: 135.7671, rating: null, count: null,
+    note: "1663년 창업한 향·문구 노포. 서로에게 편지지 선물 — 나중에 그걸로 편지 쓰기. 💌",
+    hours: "10:00–18:00 무렵 (변동 가능)", closed: "",
+    addr: "520 Shimohonnojimaecho, Nakagyo Ward",
+    maps: "https://maps.google.com/?q=Kyukyodo+Kyoto"
+  },
+  {
+    n: 13, name: "치쿠린 (대나무숲)", jp: "竹林の小径", tag: "자연 · D3 아침",
+    cat: "nature", day: 3,
+    lat: 35.0168187, lng: 135.6713013, rating: 4.3, count: 22951,
+    note: "하늘을 찌르는 대나무 길. 06:00 도착이면 가장 한적하고 시원한 시간대.",
+    hours: "24시간 개방", closed: "",
+    maps: "https://maps.google.com/?cid=18158360702586969565"
+  },
+  {
+    n: 14, name: "노노미야 신사", jp: "野宮神社", tag: "신사 · 기원지 체험",
+    cat: "shrine", day: 3,
+    lat: 35.0176, lng: 135.6737, rating: null, count: null,
+    note: "대나무숲 안의 작은 신사. 기원지 체험(동전 필요): ① 이름 작성 → ② 소원 작성 → ③ 소원지에 동전 올리고 → ④ 물에 띄우기.",
+    hours: "경내 상시", closed: "",
+    maps: "https://maps.google.com/?q=Nonomiya+Shrine+Kyoto"
+  },
+  {
+    n: 15, name: "텐류지", jp: "天龍寺", tag: "사찰 · 정원",
+    cat: "temple", day: 3,
+    lat: 35.0158379, lng: 135.6737654, rating: 4.4, count: 16578,
+    note: "아라시야마의 명찰. 건축물과 큰 정원(소겐 연못)이 하이라이트. ⚠️ 08:30 개장 — 대나무숲·노노미야 먼저 보고 입장.",
+    hours: "매일 08:30–17:00", closed: "",
+    maps: "https://maps.google.com/?cid=14815355426822506688"
+  },
+  {
+    n: 16, name: "도게츠교", jp: "渡月橋", tag: "다리 · 아라시야마",
+    cat: "sight", day: 3,
+    lat: 35.0125, lng: 135.6776, rating: null, count: null,
+    note: "가쓰라강을 건너는 155m 대형 다리. 아라시야마의 상징. 산·강 배경 사진 스팟.",
+    hours: "상시", closed: "",
+    maps: "https://maps.google.com/?q=Togetsukyo+Bridge+Kyoto"
+  },
+  {
+    n: 17, name: "Ishisei (스시·우동)", jp: "石静", tag: "스시 · D3 점심",
+    cat: "food", day: 3,
     lat: 34.9950063, lng: 135.7582628, rating: 4.5, count: 268,
-    accent: "#b08d3c",
-    note: "가족 운영 노포. 영어 메뉴 있고 가성비 좋음. 장어 스시 추천. 실내 흡연 가능.",
+    note: "가족 운영 노포. 영어 메뉴 있고 가성비 좋음. 장어 스시 추천. 7/6(월) 정상영업 — 월요일의 유일한 선택지.",
     hours: "월~금 11:00–19:00 / 토 11:00–15:00", closed: "일요일 휴무",
     maps: "https://maps.google.com/?cid=2038892337637473441"
   }
@@ -523,89 +628,6 @@ const places = [
 
 // 숙소 좌표 (길찾기 출발지)
 const HOTEL = { lat: 34.9899603, lng: 135.7400124 };
-
-const tourist = [
-  {
-    n: "A", name: "킨카쿠지 (금각사)", jp: "金閣寺", tag: "사찰 · 황금 누각",
-    cat: "temple", day: 2,
-    lat: 35.03937, lng: 135.7292431, rating: 4.6, count: 68312,
-    note: "금박을 입힌 누각이 연못에 비치는 모습이 압권. 교토 대표 명소. 천천히 둘러보면 40분 정도.",
-    hours: "매일 09:00–17:00", closed: "",
-    maps: "https://maps.google.com/?cid=1054166244043580511"
-  },
-  {
-    n: "B", name: "키요미즈데라 (청수사)", jp: "清水寺", tag: "사찰 · 전망",
-    cat: "temple", day: 1,
-    lat: 34.9946662, lng: 135.784661, rating: 4.6, count: 69929,
-    note: "절벽 위 거대한 목조 무대로 유명. 못 하나 없이 지었어요. 인파 피하려면 이른 아침 추천.",
-    hours: "매일 06:00–18:00", closed: "",
-    maps: "https://maps.google.com/?cid=7110201822417597114"
-  },
-  {
-    n: "C", name: "아라시야마 대나무숲", jp: "竹林の小径", tag: "자연 · 산책",
-    cat: "nature", day: 3,
-    lat: 35.0168187, lng: 135.6713013, rating: 4.3, count: 22951,
-    note: "하늘을 찌르는 대나무 길. 이른 아침이 가장 한적하고 신비로워요. 주변 사찰·강과 함께 둘러보세요.",
-    hours: "24시간 개방", closed: "",
-    maps: "https://maps.google.com/?cid=18158360702586969565"
-  },
-  {
-    n: "D", name: "텐류지", jp: "天龍寺", tag: "사찰 · 정원",
-    cat: "temple", day: 3,
-    lat: 35.0158379, lng: 135.6737654, rating: 4.4, count: 16578,
-    note: "아라시야마의 명찰. 소겐 연못 정원이 하이라이트. 대나무숲과 바로 이어져요. 9시 전 도착하면 한적.",
-    hours: "매일 08:30–17:00", closed: "",
-    maps: "https://maps.google.com/?cid=14815355426822506688"
-  },
-  {
-    n: "E", name: "긴카쿠지 (은각사)", jp: "銀閣寺", tag: "사찰 · 정원",
-    cat: "temple", day: 1,
-    lat: 35.0270213, lng: 135.7982058, rating: 4.5, count: 17349,
-    note: "와비사비의 정수. 모래·이끼·물이 어우러진 정원이 고요하고 우아해요. 철학의 길과 이어집니다.",
-    hours: "매일 08:30–17:00", closed: "",
-    maps: "https://maps.google.com/?cid=2705453990082354121"
-  },
-  {
-    n: "F", name: "철학의 길", jp: "哲学の道", tag: "산책로 · 벚꽃",
-    cat: "nature", day: 1,
-    lat: 35.0214532, lng: 135.7942948, rating: null, count: null,
-    note: "수로를 따라 걷는 산책로. 봄 벚꽃철이 특히 아름다워요. 긴카쿠지 근처에서 시작합니다.",
-    hours: "상시", closed: "",
-    maps: "https://maps.google.com/?q=35.0214532,135.7942948"
-  },
-  {
-    n: "G", name: "니조성", jp: "二条城", tag: "성 · 역사",
-    cat: "sight", day: 2,
-    lat: 35.0140379, lng: 135.7484258, rating: 4.4, count: 42018,
-    note: "쇼군의 성. 밟으면 새소리가 나는 '휘파람 마루'가 유명. 니노마루 궁전이 잘 보존돼 있어요.",
-    hours: "매일 08:45–17:00", closed: "",
-    maps: "https://maps.google.com/?cid=1182942424302898991"
-  },
-  {
-    n: "H", name: "기온 (게이샤 거리)", jp: "祇園", tag: "거리 · 옛 정취",
-    cat: "sight", day: 1,
-    lat: 35.0037816, lng: 135.777245, rating: null, count: null,
-    note: "전통 찻집과 목조 건물이 늘어선 옛 거리. 저녁 무렵 분위기가 일품. 폰토초 골목도 가까워요.",
-    hours: "상시", closed: "",
-    maps: "https://maps.google.com/?cid=976234820349583540"
-  },
-  {
-    n: "I", name: "야사카 신사", jp: "八坂神社", tag: "신사 · 명소",
-    cat: "shrine", day: 1,
-    lat: 35.0036559, lng: 135.7785534, rating: 4.4, count: 32885,
-    note: "기온 입구의 무료 신사. 마루야마 공원과 바로 붙어 있어요. 주황색 서문이 인상적.",
-    hours: "24시간 개방", closed: "",
-    maps: "https://maps.google.com/?cid=14373540705952174825"
-  },
-  {
-    n: "J", name: "니시키 시장", jp: "錦市場", tag: "시장 · 먹거리",
-    cat: "food", day: 2,
-    lat: 35.0050258, lng: 135.764723, rating: 4.3, count: 52220,
-    note: "'교토의 부엌'. 해산물·절임·꼬치·디저트 등 길거리 음식 천국. 피크 시간엔 매우 붐벼요.",
-    hours: "가게마다 다름 (대략 10:00–18:00)", closed: "",
-    maps: "https://maps.google.com/?cid=13159077948513627804"
-  }
-];
 
 // ---- Leaflet 로더 (여러 CDN 순차 시도) ----
 const LEAFLET_JS = [
@@ -629,14 +651,12 @@ function loadLeaflet(i = 0) {
 }
 
 function initMap() {
-// ---- Map ----
-const isMobile = window.matchMedia('(max-width: 700px)').matches;
 const map = L.map('map', {
   scrollWheelZoom: false,
   tap: true,
   touchZoom: true,
   dragging: true
-}).setView([34.985, 135.768], 13);
+}).setView([35.0, 135.75], 12);
 L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
   attribution: '&copy; OpenStreetMap &copy; CARTO',
   maxZoom: 19
@@ -691,12 +711,11 @@ function locateMe(e) {
 }
 
 const bounds = [];
-const TOURIST_COLOR = "#8e44ad";
 
-function addMarker(p, isTourist) {
+function addMarker(p) {
   const isStay = (p.n === "宿");
   const size = isStay ? 38 : 30;
-  const color = isTourist ? TOURIST_COLOR : p.accent;
+  const color = C[p.cat] || "#c0392b";
   const icon = L.divIcon({
     className: '',
     html: `<div class="pin" style="background:${color};width:${size}px;height:${size}px"><span style="font-size:${isStay ? '1rem' : '0.85rem'}">${p.n}</span></div>`,
@@ -705,27 +724,25 @@ function addMarker(p, isTourist) {
     popupAnchor: [0, -size]
   });
   const m = L.marker([p.lat, p.lng], { icon }).addTo(map);
-  m.bindPopup(`<div class="popup-title">${p.name}</div><div class="popup-sub">${p.jp}${p.rating ? ' · ★ ' + p.rating : ''}</div>`);
+  m.bindPopup(`<div class="popup-title">${p.name}</div><div class="popup-sub">${p.jp} · Day ${p.day}${p.rating ? ' · ★ ' + p.rating : ''}</div>`);
   bounds.push([p.lat, p.lng]);
   p._marker = m;
-  p._accent = color;
 }
 
-places.forEach(p => addMarker(p, false));
-tourist.forEach(p => addMarker(p, true));
+places.forEach(p => addMarker(p));
 map.fitBounds(bounds, { padding: [50, 50] });
 
 // ---- Cards ----
-function renderCard(p, gridEl, isTourist) {
+function renderCard(p, gridEl) {
   const card = document.createElement('div');
   card.className = 'card';
-  card.style.setProperty('--accent', isTourist ? TOURIST_COLOR : p.accent);
+  card.style.setProperty('--accent', C[p.cat] || "#c0392b");
   card.innerHTML = `
     <div class="card-head">
       <span class="num" style="${p.n === '宿' ? "font-size:1.8rem;color:#2c3e50" : ''}">${p.n}</span>
       <div class="name-block">
         <h3>${p.name}</h3>
-        <span class="tag">${p.tag}</span>
+        <span class="tag">${p.tag}</span><span class="tag day-badge">Day ${p.day}</span>
       </div>
       ${p.rating ? `<span class="rating">★ ${p.rating}<br><span class="count">${p.count.toLocaleString()}</span></span>` : ''}
     </div>
@@ -733,6 +750,7 @@ function renderCard(p, gridEl, isTourist) {
     <div class="meta">
       ${p.hours ? `<div><span class="k">영업</span><span>${p.hours}</span></div>` : ''}
       ${p.closed ? `<div><span class="k">휴무</span><span class="closed">${p.closed}</span></div>` : ''}
+      ${p.addr ? `<div><span class="k">주소</span><span>${p.addr}</span></div>` : ''}
       <div><span class="k">일본명</span><span>${p.jp}</span></div>
     </div>
     <div class="links">
@@ -753,9 +771,7 @@ function renderCard(p, gridEl, isTourist) {
 }
 
 const grid = document.getElementById('grid');
-const gridTourist = document.getElementById('grid-tourist');
-places.forEach(p => renderCard(p, grid, false));
-tourist.forEach(p => renderCard(p, gridTourist, true));
+places.forEach(p => renderCard(p, grid));
 
 // ---- Reveal on scroll ----
 const io = new IntersectionObserver((entries) => {
@@ -769,22 +785,21 @@ const io = new IntersectionObserver((entries) => {
 document.querySelectorAll('.card').forEach(c => io.observe(c));
 
 // ---- Category filter ----
-const ALL = [...places, ...tourist];
 const CATS = [
   { key: 'all',    label: '전체' },
   { key: 'temple', label: '사찰' },
   { key: 'shrine', label: '신사' },
-  { key: 'nature', label: '자연·공원' },
+  { key: 'nature', label: '자연·강' },
   { key: 'food',   label: '식당' },
-  { key: 'sight',  label: '명소' },
+  { key: 'sight',  label: '명소·포토' },
+  { key: 'exp',    label: '체험·쇼핑' },
   { key: 'stay',   label: '숙소' }
 ];
 const filtersEl = document.getElementById('filters');
 let activeCat = 'all';
 
 CATS.forEach(c => {
-  // 해당 카테고리에 항목이 있을 때만 버튼 표시
-  if (c.key !== 'all' && !ALL.some(p => (p.cat || 'sight') === c.key)) return;
+  if (c.key !== 'all' && !places.some(p => (p.cat || 'sight') === c.key)) return;
   const b = document.createElement('button');
   b.className = 'filter-btn' + (c.key === 'all' ? ' active' : '');
   b.textContent = c.label;
@@ -798,7 +813,7 @@ CATS.forEach(c => {
 });
 
 function applyFilter() {
-  ALL.forEach(p => {
+  places.forEach(p => {
     const match = (activeCat === 'all') || ((p.cat || 'sight') === activeCat);
     if (p._card) p._card.classList.toggle('hide', !match);
     if (p._marker) {
@@ -809,43 +824,75 @@ function applyFilter() {
 }
 
 // ---- 3-Day Course ----
+// route: [시각, 라벨, 지도연결 장소명(null=지도 없음), 다음 구간 이동수단]
 const DAYS = [
   {
-    n: 1, date: '7/4 (토)', area: '도착 · 체크인 후 가볍게',
+    n: 1, date: '7/4 (토)', area: '도착 · 라멘 · 가모강 야경',
     route: [
-      ['🛬 오후 4시 체크인', '숙소', ''],
-      ['멘야 유 (저녁)', '멘야 유 (라멘)', '저녁'],
-      ['가모강 야경 산책', '가모강', '해질녘']
+      ['14:50', '간사이공항 도착 🛬', null, '리무진버스 2시간 5분'],
+      ['17:20', '교토역', null, '전철 1정거장 or 205/208번 버스'],
+      ['17:40', '숙소 체크인', '숙소 (햄블던)', '이동 40분'],
+      ['18:30', '멘야 유 (저녁)', '멘야 유 (라멘)', '대중교통 35분'],
+      ['19:40', '가모강 야경', '가모강', '도보'],
+      ['', '시조 오하시 포토스팟', '시조 오하시 (포토스팟)', '대중교통 35분'],
+      ['21:25', '숙소 🌙', '숙소 (햄블던)', '']
     ],
-    tip: '도착하는 날이라 무리하지 않아요. 4시 체크인 후 숙소에서 한숨 돌리고, 걸어서 가까운 멘야 유에서 라멘으로 저녁. 더위가 가신 해질녘엔 가모강 강변 산책으로 첫날을 마무리하세요. 첫날은 짐 풀고 컨디션 회복이 우선이에요.'
+    tips: [
+      { cls: '', text: '도착일이라 가볍게. 멘야 유는 토요일 정상영업(11:00–19:00) — 라스트오더 시간만 확인하세요. 시조 오하시를 건너면 기온 거리 입구라 밤 골목 분위기를 살짝 맛볼 수 있어요.' },
+      { cls: 'note', text: '숙소 가는 길 ⓐ 교토역 → 산인본선(거북 방향) 1정거장 → 우메코지쿄토니시역 → 도보 5분 / ⓑ 까마귀중앙출구 버스승차장 → 205·208번 → 나나조센본 하차 → 도보 2분.' }
+    ]
   },
   {
-    n: 2, date: '7/5 (일)', area: '동부 히가시야마 (여유)',
+    n: 2, date: '7/5 (일)', area: '청수사 · 기모노 · 기온 · 장어',
     route: [
-      ['키요미즈데라', '키요미즈데라 (청수사)', '오전'],
-      ['기온 산책', '기온 (게이샤 거리)', '오전'],
-      ['야사카 신사', '야사카 신사', '점심 전'],
-      ['Izutsu (점심·휴식)', 'Izutsu (장어덮밥)', '점심'],
-      ['가모강 산책', '가모강', '해질녘']
+      ['04:00', '기상 ⏰', null, ''],
+      ['05:20', '외출', null, '대중교통 45분'],
+      ['07:10', '기요미즈데라 (40분)', '기요미즈데라 (청수사)', '도보 5분'],
+      ['08:00', '미모사 기모노 대여 (2시간)', '미모사 기모노 (청수사점)', '도보 20분 · 산넨자카 경유'],
+      ['10:20', '기온 거리 (60분)', '기온 거리', '도보'],
+      ['', '잇폰바시 (행자교)', '잇폰바시 (행자교)', ''],
+      ['12:00', '나무젓가락 만들기 (30분)', null, '도보 8분'],
+      ['12:40', '야사카 신사 (30분)', '야사카 신사', '도보 26분 / 버스 16분'],
+      ['13:40', '다카세강 (30분)', '다카세강', '대중교통 11분'],
+      ['14:20', 'Izutsu (장어 점심)', 'Izutsu (장어덮밥)', '대중교통 32분'],
+      ['15:22', '숙소 휴식 😴', '숙소 (햄블던)', ''],
+      ['17:30', '외출 · 18:00 저녁밥', null, ''],
+      ['19:00', '규쿄도 문구점 💌', '규쿄도 문구점', ''],
+      ['20:00', '기모노 입고 가모강 산책', '가모강', ''],
+      ['21:00', '숙소 · 샤워 · 짐정리', '숙소 (햄블던)', '']
     ],
-    tip: '☀️ 더위 대비: 아침 일찍(8~9시) 키요미즈데라부터 시작해 인파와 한낮 더위를 피하세요. 기온·야사카 신사까지 천천히 걸어 내려온 뒤, 점심은 강뷰 좋은 Izutsu에서 길게 쉬어가요. 한낮엔 카페나 숙소에서 휴식하고, 해질녘 가모강 산책으로 마무리. 긴카쿠지·철학의 길은 체력 남으면 추가하는 선택지로 두세요.'
+    tips: [
+      { cls: '', text: '👘 기모노 메모: 고르고 착장+헤어 약 30분. 헤어도 부탁하기. 추천은 "오스스메 쿠다사이(추천해 주세요)". 익일/호텔 반납 시 1,000엔 추가 — 이 일정은 다음날(7/6) 14:30 반납으로 잡혀 있어요.' },
+      { cls: 'note', text: '청수사 → 산넨자카 계단·골목 → 기온으로 내려오는 동선. 규쿄도에서는 서로에게 편지지 선물하고, 나중에 그 편지지로 편지 쓰기. Izutsu는 일요일 정상영업(11:30–15:00).' }
+    ]
   },
   {
-    n: 3, date: '7/6 (월)', area: '아라시야마 + 후시미 (여유)',
+    n: 3, date: '7/6 (월)', area: '아라시야마 · 힐링 · 오사카行',
     route: [
-      ['아라시야마 대나무숲', '아라시야마 대나무숲', '아침'],
-      ['텐류지', '텐류지', '오전'],
-      ['Ishisei (점심·휴식)', 'Ishisei (스시·우동)', '점심'],
-      ['후시미 이나리', '후시미 이나리 신사', '해질녘']
+      ['04:00', '기상 ⏰', null, ''],
+      ['05:20', '외출', null, '대중교통 37분'],
+      ['06:00', '치쿠린 대나무숲', '치쿠린 (대나무숲)', '도보 2분'],
+      ['', '노노미야 신사 (기원지 체험)', '노노미야 신사', '도보 5분'],
+      ['08:30~', '텐류지 정원', '텐류지', '도보 10분'],
+      ['', '도게츠교 (155m 다리)', '도게츠교', '이동 1시간'],
+      ['10:30', '가모강 힐링 (1시간)', '가모강', '이동'],
+      ['12:30', 'Ishisei (점심)', 'Ishisei (스시·우동)', '대중교통 30분'],
+      ['13:40', '숙소 (짐 찾기)', '숙소 (햄블던)', '이동'],
+      ['14:30', '미모사에 기모노 반납', '미모사 기모노 (청수사점)', ''],
+      ['14:40', '오사카로 이동 🚄', null, '']
     ],
-    tip: '☀️ 더위 대비: 대나무숲은 아침 일찍 가야 시원하고 한적해요. 바로 옆 텐류지 정원까지 본 뒤, 시내로 돌아와 Ishisei에서 점심 겸 한낮 휴식(월요일 영업). 해가 누그러지는 늦은 오후에 후시미 이나리로 — 도리이 길이 해질녘에 가장 아름답고 덜 더워요. ⚠️ 월요일엔 Izutsu·멘야 유·짓코쿠부네 휴무이니 식사는 Ishisei로.'
+    tips: [
+      { cls: '', text: '⛩️ 노노미야 기원지 체험 (동전 필요): ① 이름 작성 → ② 소원 작성 → ③ 소원지에 동전 올리고 → ④ 물에 띄우기.' },
+      { cls: 'note', text: '텐류지는 08:30 개장 — 06:00 도착이면 대나무숲·노노미야 신사를 먼저 여유 있게 보고 개장 시간에 맞춰 들어가면 딱 맞아요.' },
+      { cls: 'warn', text: '⚠️ 월요일 휴무 주의: Izutsu·멘야 유는 월요일 쉬어요. 점심은 Ishisei(월 11:00–19:00 영업)로 — 일정에 이미 반영돼 있습니다.' }
+    ]
   }
 ];
 
 const dayTabs = document.getElementById('day-tabs');
 const dayPanels = document.getElementById('day-panels');
 const byName = {};
-ALL.forEach(p => { byName[p.name] = p; });
+places.forEach(p => { byName[p.name] = p; });
 
 DAYS.forEach((day, idx) => {
   const tab = document.createElement('div');
@@ -862,18 +909,24 @@ DAYS.forEach((day, idx) => {
   const panel = document.createElement('div');
   panel.className = 'day-panel' + (idx === 0 ? ' active' : '');
 
-  const routeHtml = day.route.map((pair, i) => {
-    const [label, dataName, time] = pair;
-    const arrow = i < day.route.length - 1 ? '<span class="arrow">→</span>' : '';
+  const routeHtml = day.route.map((r, i) => {
+    const [time, label, placeName, move] = r;
     const timeBadge = time ? `<span class="stop-time">${time}</span>` : '';
-    return `<span class="stop" data-name="${dataName}">${timeBadge}${label}</span>${arrow}`;
+    const mapCls = placeName ? ' mappable' : '';
+    const stop = `<span class="stop${mapCls}" data-name="${placeName || ''}">${timeBadge}${label}</span>`;
+    if (i >= day.route.length - 1) return stop;
+    const moveLabel = move ? `<em>${move}</em>` : '';
+    return `${stop}<span class="arrow">→${moveLabel}</span>`;
   }).join('');
 
-  panel.innerHTML = `<div class="day-route">${routeHtml}</div><div class="day-tip">💡 ${day.tip}</div>`;
+  const tipsHtml = day.tips.map(t =>
+    `<div class="day-tip ${t.cls}">💡 ${t.text}</div>`
+  ).join('');
+
+  panel.innerHTML = `<div class="day-route">${routeHtml}</div>${tipsHtml}`;
 
   // 코스의 stop 클릭 시 지도 이동
-  panel.querySelectorAll('.stop').forEach(s => {
-    s.style.cursor = 'pointer';
+  panel.querySelectorAll('.stop.mappable').forEach(s => {
     s.addEventListener('click', () => {
       const p = byName[s.dataset.name];
       if (p && p._marker) {
